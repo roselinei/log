@@ -884,10 +884,10 @@
       }
 
       function formatMMSS(sec) {
-        const s = Math.max(0, Math.floor(sec));
-        const m = Math.floor(s / 60);
-        const r = s % 60;
-        return `${pad2(m)}:${pad2(r)}`;
+        const safe = Math.max(0, sec);
+        const m = Math.floor(safe / 60);
+        const r = (safe % 60).toFixed(1).padStart(4, '0');
+        return `${pad2(m)}:${r}`;
       }
 
       function updateTimeReadout() {
@@ -906,11 +906,11 @@
         const clip = state.clips[index];
         if (!clip) return;
         if (clip.type === 'video') {
-          if (el.hiddenVideo.src !== clip.url) {
+          const isNewSrc = el.hiddenVideo.src !== clip.url;
+          if (isNewSrc) {
             el.hiddenVideo.src = clip.url;
           }
           el.hiddenVideo.muted = state.isMuted;
-          el.hiddenVideo.currentTime = 0;
           await new Promise((res) => {
             if (el.hiddenVideo.readyState >= 2) return res();
             const onCan = () => {
@@ -918,8 +918,19 @@
               res();
             };
             el.hiddenVideo.addEventListener('canplay', onCan);
-            setTimeout(res, 800);
+            setTimeout(res, 1000);
           });
+          if (Math.abs(el.hiddenVideo.currentTime) > 0.01) {
+            await new Promise((res) => {
+              const onSeeked = () => {
+                el.hiddenVideo.removeEventListener('seeked', onSeeked);
+                res();
+              };
+              el.hiddenVideo.addEventListener('seeked', onSeeked);
+              el.hiddenVideo.currentTime = 0;
+              setTimeout(res, 400);
+            });
+          }
         } else {
           el.hiddenVideo.pause();
         }
@@ -1048,18 +1059,22 @@
         syncCanvasDimensions();
         const stream = el.previewCanvas.captureStream(30);
 
-        // Try capturing video audio via AudioContext if any video clips exist
-        let audioCtx = null;
+        // Reuse a single AudioContext & MediaElementSource so multiple exports never fail
         const hasVideo = state.clips.some((c) => c.type === 'video');
         if (hasVideo && (window.AudioContext || window.webkitAudioContext)) {
           try {
-            const AC = window.AudioContext || window.webkitAudioContext;
-            audioCtx = new AC();
-            const dest = audioCtx.createMediaStreamDestination();
-            const srcNode = audioCtx.createMediaElementSource(el.hiddenVideo);
-            srcNode.connect(dest);
-            // Also keep quiet locally during export or route to speakers if desired
-            dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+            if (!state.exportAudioCtx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              state.exportAudioCtx = new AC();
+              state.exportSrcNode = state.exportAudioCtx.createMediaElementSource(el.hiddenVideo);
+              state.exportDest = state.exportAudioCtx.createMediaStreamDestination();
+              state.exportSrcNode.connect(state.exportDest);
+              state.exportSrcNode.connect(state.exportAudioCtx.destination);
+            }
+            if (state.exportAudioCtx.state === 'suspended') {
+              await state.exportAudioCtx.resume();
+            }
+            state.exportDest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
           } catch (_) {
             // Audio capture optional
           }
@@ -1100,15 +1115,17 @@
             try { await el.hiddenVideo.play(); } catch (_) {}
 
             await new Promise((resolve) => {
+              const clipStartWall = performance.now();
+              const maxWaitMs = (clip.duration + 1.0) * 1000;
               const step = () => {
                 if (state.exportCancelled) return resolve();
                 const t = el.hiddenVideo.currentTime || 0;
                 state.clipElapsed = t;
                 renderFrame();
-                const pct = Math.min(100, Math.round(((accTime + t) / totalDur) * 100));
+                const pct = Math.min(100, Math.round(((accTime + Math.min(t, clip.duration)) / totalDur) * 100));
                 el.exportProgressBar.style.width = `${pct}%`;
                 el.exportStatusText.textContent = `${pct}% (${i + 1} / ${state.clips.length})`;
-                if (el.hiddenVideo.ended || t >= clip.duration - 0.04) {
+                if (el.hiddenVideo.ended || (performance.now() - clipStartWall) >= maxWaitMs) {
                   resolve();
                 } else {
                   requestAnimationFrame(step);
@@ -1140,11 +1157,16 @@
           accTime += clip.duration;
         }
 
+        // Keep rendering last frame briefly so MediaRecorder flushes the final ~0.4s buffer
+        if (!state.exportCancelled) {
+          await new Promise((r) => setTimeout(r, 250));
+          renderFrame();
+        }
+        if (typeof recorder.requestData === 'function' && recorder.state === 'recording') {
+          try { recorder.requestData(); } catch (_) {}
+        }
         recorder.stop();
         await stoppedPromise;
-        if (audioCtx) {
-          try { await audioCtx.close(); } catch (_) {}
-        }
 
         state.isExporting = false;
         el.exportOverlay.classList.add('hidden');
