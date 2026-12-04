@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>log.</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' fill='%23fff' font-family='monospace' font-weight='700' font-size='22'%3Elog.%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-cream: #F4F4F5;
+      --card-bg: #FFFFFF;
+      --ink: #18181B;
+      --muted: #71717A;
+      --accent: #18181B;
+      --accent-soft: #E4E4E7;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'M PLUS 1p', sans-serif;
+      background-color: var(--bg-cream);
+      color: var(--ink);
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    input[type="time"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.4);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-zinc-200/80">
+    <div class="max-w-xl mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="px-2.5 h-8 rounded-lg bg-black text-white flex items-center justify-center shadow-sm font-bold text-xs tracking-tight select-none" style="font-family: 'M PLUS 1p', sans-serif;">
+          log.
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight leading-none" style="font-family: 'M PLUS 1p', sans-serif;">log.</h1>
+          <p class="text-[11px] text-zinc-500 mt-0.5">写真2秒・動画そのまま・時間順Vlog</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="exportBtn" type="button" disabled class="text-xs font-semibold px-3.5 py-1.5 rounded-full bg-black hover:bg-zinc-800 disabled:bg-zinc-300 disabled:text-zinc-500 active:scale-95 text-white transition flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>書き出し</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-xl mx-auto px-4 pt-4 space-y-4">
+    <!-- Video Preview Stage -->
+    <section class="bg-zinc-950 rounded-3xl overflow-hidden shadow-lg border border-zinc-800 relative">
+      <!-- Aspect ratio wrapper -->
+      <div id="stageWrapper" class="relative w-full mx-auto flex items-center justify-center bg-black transition-all duration-300 aspect-video max-h-[62vh]">
+        <canvas id="previewCanvas" class="w-full h-full object-contain block"></canvas>
+
+        <!-- Empty state overlay -->
+        <div id="emptyOverlay" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-zinc-950/90 text-white">
+          <div class="w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center mb-3">
+            <i data-lucide="clapperboard" class="w-7 h-7 text-zinc-300"></i>
+          </div>
+          <p class="text-sm font-semibold">写真や動画を選んでVlogを作成</p>
+          <p class="text-xs text-zinc-400 mt-1 max-w-xs leading-relaxed">
+            写真は2秒、動画はそのままの長さで撮影時刻順に自動連結。左上にご指定の日付、右下に撮影時刻が白い文字で入ります。
+          </p>
+          <div class="flex items-center gap-2.5 mt-4">
+            <label for="fileInput" class="cursor-pointer px-4 py-2.5 rounded-full bg-white hover:bg-zinc-200 !text-black active:scale-95 text-xs font-semibold text-white transition flex items-center gap-1.5 shadow">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>写真・動画を選ぶ</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Exporting overlay -->
+        <div id="exportOverlay" class="hidden absolute inset-0 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center text-white p-6 z-20">
+          <div class="w-12 h-12 rounded-full border-4 border-zinc-700 border-t-white animate-spin mb-3"></div>
+          <p class="text-sm font-semibold">Vlogを書き出し中...</p>
+          <p id="exportStatusText" class="text-xs text-zinc-300 mt-1 tabular-nums">0% (0 / 0)</p>
+          <div class="w-48 h-1.5 bg-zinc-800 rounded-full overflow-hidden mt-3">
+            <div id="exportProgressBar" class="h-full bg-white transition-all duration-150" style="width: 0%"></div>
+          </div>
+          <button id="cancelExportBtn" type="button" class="mt-4 text-xs text-zinc-400 hover:text-white underline">
+            キャンセル
+          </button>
+        </div>
+      </div>
+
+      <!-- Player Controls Bar -->
+      <div class="px-4 py-3 bg-zinc-900 text-white border-t border-zinc-800/80 space-y-2.5">
+        <!-- Scrubber -->
+        <div class="flex items-center gap-2.5">
+          <span id="currentTimeLabel" class="text-[11px] text-zinc-400 tabular-nums w-10">00:00</span>
+          <div id="scrubberTrack" class="relative flex-1 h-2 bg-zinc-800 rounded-full overflow-hidden cursor-pointer">
+            <div id="scrubberFill" class="h-full bg-white rounded-full w-0"></div>
+          </div>
+          <span id="totalTimeLabel" class="text-[11px] text-zinc-400 tabular-nums w-10 text-right">00:00</span>
+        </div>
+
+        <!-- Buttons -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <button id="prevClipBtn" type="button" disabled class="p-2 rounded-full hover:bg-zinc-800 disabled:opacity-40 text-zinc-200 transition" aria-label="前のクリップ">
+              <i data-lucide="skip-back" class="w-4 h-4"></i>
+            </button>
+            <button id="playPauseBtn" type="button" disabled class="w-10 h-10 rounded-full bg-white text-zinc-900 hover:bg-zinc-200 disabled:bg-zinc-700 disabled:text-zinc-500 active:scale-95 flex items-center justify-center transition shadow" aria-label="再生・一時停止">
+              <i id="playPauseIcon" data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
+            </button>
+            <button id="nextClipBtn" type="button" disabled class="p-2 rounded-full hover:bg-zinc-800 disabled:opacity-40 text-zinc-200 transition" aria-label="次のクリップ">
+              <i data-lucide="skip-forward" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="clipCounterLabel" class="text-xs text-zinc-400 tabular-nums">0 / 0</span>
+            <button id="muteBtn" type="button" class="p-2 rounded-full hover:bg-zinc-800 text-zinc-300 transition" aria-label="音声ミュート切替">
+              <i id="muteIcon" data-lucide="volume-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Exported Video Result Banner (hidden until export finishes) -->
+    <section id="exportResultCard" class="hidden bg-zinc-100 border border-zinc-300 rounded-2xl p-4 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2 text-zinc-900">
+          <i data-lucide="check-circle-2" class="w-5 h-5 text-zinc-900"></i>
+          <span class="text-sm font-bold">Vlogが完成しました！</span>
+        </div>
+        <button id="closeResultBtn" type="button" class="text-emerald-700 hover:text-zinc-900 p-1" aria-label="閉じる">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-zinc-700 leading-relaxed">
+        下のボタンから動画を保存できます（iPhoneでは「ダウンロード」後、共有メニューから「ビデオを保存」で写真アプリに入ります）。
+      </p>
+      <div class="flex items-center gap-2">
+        <a id="downloadLink" href="#" download="log.mp4" class="flex-1 py-2.5 px-4 rounded-xl bg-black hover:bg-zinc-800 text-white text-xs font-semibold text-center transition flex items-center justify-center gap-1.5 shadow-sm">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>動画を保存する</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Quick Settings Card -->
+    <section class="bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-sm space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          表示・画面設定
+        </h2>
+        <span class="text-[11px] text-zinc-400">左上: 日付 / 右下: 撮影時刻</span>
+      </div>
+
+      <div class="space-y-3">
+        <!-- Date Input (Top-Left, fixed yyyy.mm.dd) -->
+        <div>
+          <label for="dateInput" class="block text-[11px] font-medium text-zinc-600 mb-1">左上の年月日 (yyyy.mm.dd)</label>
+          <input id="dateInput" type="date" class="w-44 max-w-full px-3 py-2 text-xs rounded-xl border border-zinc-200 bg-zinc-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 h-[36px]" />
+        </div>
+
+        <!-- Aspect Ratio -->
+        <div>
+          <label class="block text-[11px] font-medium text-zinc-600 mb-1">画面比率</label>
+          <div class="flex rounded-xl bg-zinc-100 p-0.5 text-xs font-medium h-[36px]">
+            <button type="button" data-aspect="16:9" class="aspect-btn flex-1 rounded-lg bg-white text-zinc-900 shadow-sm transition">16:9</button>
+            <button type="button" data-aspect="9:16" class="aspect-btn flex-1 rounded-lg text-zinc-500 transition">9:16</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clips Timeline List -->
+    <section class="bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-sm space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold flex items-center gap-1.5">
+            <span>タイムライン</span>
+            <span id="clipCountBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-zinc-200 text-zinc-800 tabular-nums">0件</span>
+          </h2>
+          <p class="text-[11px] text-zinc-500 mt-0.5">撮影した時間（時:分）順に自動で並びます</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="clearAllBtn" type="button" class="hidden text-xs text-zinc-600 hover:text-black font-medium px-2 py-1 rounded-lg hover:bg-zinc-100 transition">
+            全削除
+          </button>
+          <label for="fileInput" class="cursor-pointer px-3.5 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 active:scale-95 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span class="tracking-wider">追加</span>
+          </label>
+        </div>
+      </div>
+
+      <input id="fileInput" type="file" accept="image/*,video/*" multiple class="hidden" />
+
+      <!-- Clip Items Container -->
+      <div id="clipList" class="space-y-2">
+        <div class="text-center py-8 text-xs text-zinc-400 border-2 border-dashed border-zinc-200 rounded-2xl">
+          まだ写真や動画がありません。「追加」からスマホの素材を選んでください。
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-zinc-900 text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 whitespace-nowrap">
+    通知
+  </div>
+
+  <!-- Hidden offscreen video element for video playback/rendering -->
+  <video id="hiddenVideo" playsinline webkit-playsinline muted class="hidden"></video>
+
+  <script>
+    (() => {
+      // ============================
+      // State
+      // ============================
+      const state = {
+        clips: [], // { id, type: 'image'|'video', name, url, imgEl, duration, timestampMs, timeStr, thumbUrl, isDemo }
+        currentIndex: 0,
+        clipElapsed: 0,
+        isPlaying: false,
+        isExporting: false,
+        exportCancelled: false,
+        isMuted: false,
+        aspect: '16:9', // '16:9' | '9:16'
+        selectedDate: '', // YYYY-MM-DD
+        rafId: null,
+        lastFrameTime: 0,
+        exportUrl: null
+      };
+
+      // ============================
+      // DOM Elements
+      // ============================
+      const el = {
+        fileInput: document.getElementById('fileInput'),
+        previewCanvas: document.getElementById('previewCanvas'),
+        stageWrapper: document.getElementById('stageWrapper'),
+        emptyOverlay: document.getElementById('emptyOverlay'),
+        exportOverlay: document.getElementById('exportOverlay'),
+        exportStatusText: document.getElementById('exportStatusText'),
+        exportProgressBar: document.getElementById('exportProgressBar'),
+        cancelExportBtn: document.getElementById('cancelExportBtn'),
+        exportResultCard: document.getElementById('exportResultCard'),
+        closeResultBtn: document.getElementById('closeResultBtn'),
+        downloadLink: document.getElementById('downloadLink'),
+        playPauseBtn: document.getElementById('playPauseBtn'),
+        playPauseIcon: document.getElementById('playPauseIcon'),
+        prevClipBtn: document.getElementById('prevClipBtn'),
+        nextClipBtn: document.getElementById('nextClipBtn'),
+        muteBtn: document.getElementById('muteBtn'),
+        muteIcon: document.getElementById('muteIcon'),
+        currentTimeLabel: document.getElementById('currentTimeLabel'),
+        totalTimeLabel: document.getElementById('totalTimeLabel'),
+        clipCounterLabel: document.getElementById('clipCounterLabel'),
+        scrubberTrack: document.getElementById('scrubberTrack'),
+        scrubberFill: document.getElementById('scrubberFill'),
+        dateInput: document.getElementById('dateInput'),
+        clipList: document.getElementById('clipList'),
+        clipCountBadge: document.getElementById('clipCountBadge'),
+        clearAllBtn: document.getElementById('clearAllBtn'),
+        exportBtn: document.getElementById('exportBtn'),
+        hiddenVideo: document.getElementById('hiddenVideo'),
+        toast: document.getElementById('toast')
+      };
+
+      const ctx = el.previewCanvas.getContext('2d');
+
+      // Initialize today's date (local timezone)
+      function getTodayLocalISO() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      state.selectedDate = getTodayLocalISO();
+      el.dateInput.value = state.selectedDate;
+
+      // Toast helper
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.remove('opacity-0');
+        el.toast.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.remove('opacity-100');
+          el.toast.classList.add('opacity-0');
+        }, 2600);
+      }
+
+      // ============================
+      // Pure-JS Metadata Parsers
+      // ============================
+      function pad2(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function formatHHMM(date) {
+        return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+      }
+
+      function parseExifDateString(str) {
+        // Format: "YYYY:MM:DD HH:MM:SS"
+        const m = /^(\d{4}):(\d{2}):(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/.exec(str.trim());
+        if (!m) return null;
+        const d = new Date(
+          Number(m[1]),
+          Number(m[2]) - 1,
+          Number(m[3]),
+          Number(m[4]),
+          Number(m[5]),
+          Number(m[6])
+        );
+        return isNaN(d.getTime()) ? null : d;
+      }
+
+      async function extractImageTimestamp(file) {
+        try {
+          const slice = file.slice(0, 131072); // first 128KB is enough for EXIF
+          const buf = await slice.arrayBuffer();
+          const view = new DataView(buf);
+          if (view.byteLength < 12 || view.getUint16(0, false) !== 0xFFD8) {
+            return null;
+          }
+          let offset = 2;
+          while (offset + 4 < view.byteLength) {
+            const marker = view.getUint16(offset, false);
+            offset += 2;
+            if (marker === 0xFFE1) {
+              // APP1
+              if (offset + 8 >= view.byteLength) break;
+              const exifHeader = String.fromCharCode(
+                view.getUint8(offset + 2),
+                view.getUint8(offset + 3),
+                view.getUint8(offset + 4),
+                view.getUint8(offset + 5)
+              );
+              if (exifHeader !== 'Exif') break;
+              const tiffStart = offset + 8;
+              const endian = view.getUint16(tiffStart, false);
+              const little = endian === 0x4949;
+              if (!little && endian !== 0x4D4D) break;
+              const firstIFDOffset = view.getUint32(tiffStart + 4, little);
+              const readString = (start, len) => {
+                let s = '';
+                for (let i = 0; i < len - 1 && start + i < view.byteLength; i++) {
+                  const c = view.getUint8(start + i);
+                  if (c === 0) break;
+                  s += String.fromCharCode(c);
+                }
+                return s;
+              };
+              const scanIFD = (ifdOffset) => {
+                const abs = tiffStart + ifdOffset;
+                if (abs + 2 > view.byteLength) return {};
+                const entries = view.getUint16(abs, little);
+                const found = {};
+                for (let i = 0; i < entries; i++) {
+                  const entryPos = abs + 2 + i * 12;
+                  if (entryPos + 12 > view.byteLength) break;
+                  const tag = view.getUint16(entryPos, little);
+                  const count = view.getUint32(entryPos + 4, little);
+                  const valOffset = view.getUint32(entryPos + 8, little);
+                  if (tag === 0x8769) {
+                    found.exifIFD = valOffset;
+                  } else if (tag === 0x9003 || tag === 0x9004 || tag === 0x0132) {
+                    const strPos = count > 4 ? tiffStart + valOffset : entryPos + 8;
+                    const dt = parseExifDateString(readString(strPos, count));
+                    if (dt) found[tag] = dt;
+                  }
+                }
+                return found;
+              };
+              const ifd0 = scanIFD(firstIFDOffset);
+              if (ifd0.exifIFD) {
+                const exif = scanIFD(ifd0.exifIFD);
+                if (exif[0x9003]) return exif[0x9003];
+                if (exif[0x9004]) return exif[0x9004];
+              }
+              if (ifd0[0x0132]) return ifd0[0x0132];
+              break;
+            } else if ((marker & 0xFF00) !== 0xFF00) {
+              break;
+            } else {
+              const size = view.getUint16(offset, false);
+              offset += size;
+            }
+          }
+        } catch (_) {
+          // Ignore parse errors and fall back
+        }
+        return null;
+      }
+
+      async function extractVideoTimestamp(file) {
+        try {
+          // QuickTime / MP4 mvhd atom creation time (seconds since 1904-01-01)
+          const buf = await file.slice(0, 262144).arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          const target = [0x6D, 0x76, 0x68, 0x64]; // "mvhd"
+          for (let i = 0; i < bytes.length - 20; i++) {
+            if (
+              bytes[i] === target[0] &&
+              bytes[i + 1] === target[1] &&
+              bytes[i + 2] === target[2] &&
+              bytes[i + 3] === target[3]
+            ) {
+              const view = new DataView(buf, i + 4);
+              const version = view.getUint8(0);
+              let creationSec = 0;
+              if (version === 0 && view.byteLength >= 8) {
+                creationSec = view.getUint32(4, false);
+              } else if (version === 1 && view.byteLength >= 12) {
+                const hi = view.getUint32(4, false);
+                const lo = view.getUint32(8, false);
+                creationSec = hi * 4294967296 + lo;
+              }
+              if (creationSec > 2082844800) {
+                const unixMs = (creationSec - 2082844800) * 1000;
+                const d = new Date(unixMs);
+                if (!isNaN(d.getTime()) && d.getFullYear() >= 2000 && d.getFullYear() <= 2100) {
+                  return d;
+                }
+              }
+              break;
+            }
+          }
+        } catch (_) {
+          // Fallback
+        }
+        return null;
+      }
+
+      // ============================
+      // Clip Loading & Sorting
+      // ============================
+      function sortClips() {
+        state.clips.sort((a, b) => a.timestampMs - b.timestampMs);
+      }
+
+      function getCanvasResolution() {
+        if (state.aspect === '9:16') return { w: 720, h: 1280 };
+        return { w: 1280, h: 720 };
+      }
+
+      function syncCanvasDimensions() {
+        const { w, h } = getCanvasResolution();
+        if (el.previewCanvas.width !== w || el.previewCanvas.height !== h) {
+          el.previewCanvas.width = w;
+          el.previewCanvas.height = h;
+        }
+        if (state.aspect === '9:16') {
+          el.stageWrapper.classList.remove('aspect-video');
+          el.stageWrapper.classList.add('aspect-[9/16]', 'max-w-[320px]');
+        } else {
+          el.stageWrapper.classList.remove('aspect-[9/16]', 'max-w-[320px]');
+          el.stageWrapper.classList.add('aspect-video');
+        }
+      }
+
+      function createThumbFromImage(img) {
+        const c = document.createElement('canvas');
+        c.width = 160;
+        c.height = 160;
+        const cctx = c.getContext('2d');
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+        const scale = Math.max(160 / iw, 160 / ih);
+        const dw = iw * scale;
+        const dh = ih * scale;
+        cctx.drawImage(img, (160 - dw) / 2, (160 - dh) / 2, dw, dh);
+        return c.toDataURL('image/jpeg', 0.75);
+      }
+
+      async function loadImageClip(file) {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = url;
+        });
+        const exifDate = await extractImageTimestamp(file);
+        const dt = exifDate || new Date(file.lastModified || Date.now());
+        return {
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+          type: 'image',
+          name: file.name,
+          url,
+          imgEl: img,
+          duration: 2.0, // Fixed 2 seconds for photos
+          timestampMs: dt.getTime(),
+          timeStr: formatHHMM(dt),
+          thumbUrl: createThumbFromImage(img),
+          fitMode: 'cover',
+          caption: '',
+          isDemo: false
+        };
+      }
+
+      async function loadVideoClip(file) {
+        const url = URL.createObjectURL(file);
+        const tempVideo = document.createElement('video');
+        tempVideo.preload = 'metadata';
+        tempVideo.muted = true;
+        tempVideo.playsInline = true;
+        tempVideo.src = url;
+
+        await new Promise((resolve, reject) => {
+          const onMeta = () => {
+            cleanup();
+            resolve();
+          };
+          const onErr = () => {
+            cleanup();
+            reject(new Error('動画の読み込みに失敗しました'));
+          };
+          const cleanup = () => {
+            tempVideo.removeEventListener('loadedmetadata', onMeta);
+            tempVideo.removeEventListener('error', onErr);
+          };
+          tempVideo.addEventListener('loadedmetadata', onMeta);
+          tempVideo.addEventListener('error', onErr);
+        });
+
+        // Capture a thumbnail frame
+        let thumbUrl = '';
+        try {
+          tempVideo.currentTime = Math.min(0.2, (tempVideo.duration || 1) / 2);
+          await new Promise((res) => {
+            const onSeek = () => {
+              tempVideo.removeEventListener('seeked', onSeek);
+              res();
+            };
+            tempVideo.addEventListener('seeked', onSeek);
+            setTimeout(res, 600);
+          });
+          const c = document.createElement('canvas');
+          c.width = 160;
+          c.height = 160;
+          const cctx = c.getContext('2d');
+          const vw = tempVideo.videoWidth || 160;
+          const vh = tempVideo.videoHeight || 160;
+          const scale = Math.max(160 / vw, 160 / vh);
+          cctx.drawImage(tempVideo, (160 - vw * scale) / 2, (160 - vh * scale) / 2, vw * scale, vh * scale);
+          thumbUrl = c.toDataURL('image/jpeg', 0.75);
+        } catch (_) {
+          thumbUrl = '';
+        }
+
+        const vidDate = await extractVideoTimestamp(file);
+        const dt = vidDate || new Date(file.lastModified || Date.now());
+        const dur = isFinite(tempVideo.duration) && tempVideo.duration > 0 ? tempVideo.duration : 2.0;
+
+        return {
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+          type: 'video',
+          name: file.name,
+          url,
+          imgEl: null,
+          duration: dur, // Original video duration
+          timestampMs: dt.getTime(),
+          timeStr: formatHHMM(dt),
+          thumbUrl,
+          fitMode: 'cover',
+          caption: '',
+          isDemo: false
+        };
+      }
+
+      async function handleFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+
+        // Clear demo clips if user adds real media
+        if (state.clips.some((c) => c.isDemo)) {
+          clearAllClips(true);
+        }
+
+        pausePlayback();
+        showToast(`${files.length}件の素材を読み込み中...`);
+
+        let added = 0;
+        for (const file of files) {
+          try {
+            if (file.type.startsWith('image/')) {
+              const clip = await loadImageClip(file);
+              state.clips.push(clip);
+              added++;
+            } else if (file.type.startsWith('video/')) {
+              const clip = await loadVideoClip(file);
+              state.clips.push(clip);
+              added++;
+            }
+          } catch (err) {
+            console.error(err);
+          }
+        }
+
+        if (added > 0) {
+          sortClips();
+          state.currentIndex = 0;
+          state.clipElapsed = 0;
+          updateUI();
+          await prepareClipForRender(0);
+          renderFrame();
+          showToast(`${added}件を時間順に追加しました`);
+        } else {
+          showToast('対応している写真・動画が見つかりませんでした');
+        }
+        el.fileInput.value = '';
+      }
+
+      // ============================
+      // Demo Sample Generator
+      // ============================
+      async function loadDemoVlog() {
+        clearAllClips(true);
+        pausePlayback();
+
+        const scenes = [
+          { title: '朝のコーヒー', time: '08:30', grad: ['#FDE68A', '#F59E0B'], icon: '☕', sub: 'Good Morning' },
+          { title: '通学・散歩', time: '10:15', grad: ['#BAE6FD', '#3B82F6'], icon: '🚃', sub: 'On the way' },
+          { title: 'ランチタイム', time: '13:05', grad: ['#FECDD3', '#F43F5E'], icon: '🍝', sub: 'Lunch Break' },
+          { title: '夕暮れの空', time: '17:45', grad: ['#C4B5FD', '#6D28D9'], icon: '🌇', sub: 'Golden Hour' }
+        ];
+
+        const baseDate = new Date();
+        for (const sc of scenes) {
+          const [hh, mm] = sc.time.split(':').map(Number);
+          const dt = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), hh, mm, 0);
+
+          const c = document.createElement('canvas');
+          c.width = 1280;
+          c.height = 720;
+          const cctx = c.getContext('2d');
+          const g = cctx.createLinearGradient(0, 0, 1280, 720);
+          g.addColorStop(0, sc.grad[0]);
+          g.addColorStop(1, sc.grad[1]);
+          cctx.fillStyle = g;
+          cctx.fillRect(0, 0, 1280, 720);
+
+          // Soft decorative circles
+          cctx.fillStyle = 'rgba(255,255,255,0.16)';
+          cctx.beginPath();
+          cctx.arc(980, 220, 180, 0, Math.PI * 2);
+          cctx.fill();
+          cctx.beginPath();
+          cctx.arc(260, 560, 130, 0, Math.PI * 2);
+          cctx.fill();
+
+          cctx.textAlign = 'center';
+          cctx.textBaseline = 'middle';
+          cctx.font = '110px sans-serif';
+          cctx.fillText(sc.icon, 640, 310);
+
+          cctx.fillStyle = '#FFFFFF';
+          cctx.font = '700 44px Inter, sans-serif';
+          cctx.fillText(sc.title, 640, 430);
+          cctx.fillStyle = 'rgba(255,255,255,0.85)';
+          cctx.font = '500 24px Inter, sans-serif';
+          cctx.fillText(sc.sub, 640, 482);
+
+          const dataUrl = c.toDataURL('image/png');
+          const img = new Image();
+          await new Promise((res) => {
+            img.onload = res;
+            img.src = dataUrl;
+          });
+
+          state.clips.push({
+            id: 'demo-' + sc.time,
+            type: 'image',
+            name: `${sc.title} (サンプル)`,
+            url: dataUrl,
+            imgEl: img,
+            duration: 2.0,
+            timestampMs: dt.getTime(),
+            timeStr: sc.time,
+            thumbUrl: createThumbFromImage(img),
+            fitMode: 'cover',
+            isDemo: true
+          });
+        }
+
+        sortClips();
+        state.currentIndex = 0;
+        state.clipElapsed = 0;
+        updateUI();
+        renderFrame();
+        showToast('サンプルVlogを読み込みました');
+      }
+
+      // ============================
+      // Rendering & Overlays
+      // ============================
+      function formatTopLeftDate() {
+        const val = state.selectedDate || getTodayLocalISO();
+        const [y, m, d] = val.split('-');
+        return `${y}.${m}.${d}`;
+      }
+
+      // Offscreen tiny canvas for cross-browser blurred background fallback
+      const blurCanvas = document.createElement('canvas');
+      const blurCtx = blurCanvas.getContext('2d');
+
+      function drawBlurredBackground(source, sw, sh, cw, ch) {
+        const coverScale = Math.max(cw / sw, ch / sh);
+        const bw = sw * coverScale;
+        const bh = sh * coverScale;
+        const bx = (cw - bw) / 2;
+        const by = (ch - bh) / 2;
+
+        if (typeof ctx.filter === 'string') {
+          ctx.save();
+          ctx.filter = 'blur(28px) brightness(0.72)';
+          // Draw slightly oversized to avoid dark edge artifacts from blur
+          const pad = 40;
+          ctx.drawImage(source, bx - pad, by - pad, bw + pad * 2, bh + pad * 2);
+          ctx.restore();
+        } else {
+          // Downscale-upscale blur fallback for older iOS Safari
+          blurCanvas.width = 32;
+          blurCanvas.height = Math.max(18, Math.round(32 * (ch / cw)));
+          blurCtx.drawImage(source, 0, 0, blurCanvas.width, blurCanvas.height);
+          ctx.save();
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(blurCanvas, 0, 0, cw, ch);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.restore();
+        }
+      }
+
+      function drawMediaScaled(source, sw, sh, cw, ch, fitMode) {
+        if (!sw || !sh) return;
+        ctx.fillStyle = '#09090B';
+        ctx.fillRect(0, 0, cw, ch);
+
+        if (fitMode === 'cover') {
+          const scale = Math.max(cw / sw, ch / sh);
+          const dw = sw * scale;
+          const dh = sh * scale;
+          ctx.drawImage(source, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+        } else {
+          // Blurred background of the media itself
+          drawBlurredBackground(source, sw, sh, cw, ch);
+          // Foreground uncropped media
+          const scale = Math.min(cw / sw, ch / sh);
+          const dw = sw * scale;
+          const dh = sh * scale;
+          ctx.drawImage(source, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+        }
+      }
+
+      function drawCenteredTrackedText(text, centerX, y, trackingPx, maxWidth) {
+        const chars = Array.from(text);
+        if (!chars.length) return;
+        const widths = chars.map((ch) => ctx.measureText(ch).width);
+        let totalW = widths.reduce((a, b) => a + b, 0) + trackingPx * Math.max(0, chars.length - 1);
+        let scale = 1;
+        if (maxWidth && totalW > maxWidth) {
+          scale = maxWidth / totalW;
+        }
+        ctx.save();
+        ctx.translate(centerX, y);
+        ctx.scale(scale, 1);
+        ctx.textAlign = 'left';
+        let curX = -totalW / 2;
+        for (let i = 0; i < chars.length; i++) {
+          ctx.fillText(chars[i], curX, 0);
+          curX += widths[i] + trackingPx;
+        }
+        ctx.restore();
+      }
+
+      function drawOverlays(cw, ch, clip) {
+        const minSide = Math.min(cw, ch);
+        const padX = Math.round(minSide * 0.055);
+        const padY = Math.round(minSide * 0.052);
+        const dateFontSize = Math.round(minSide * 0.088);
+        const timeFontSize = Math.round(minSide * 0.112);
+        const fontFam = '"M PLUS 1p", sans-serif';
+
+        ctx.save();
+        ctx.fillStyle = '#FFFFFF';
+        // Lighter, softer shadow across all video text
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.25)';
+        ctx.shadowBlur = Math.round(minSide * 0.015);
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = Math.round(minSide * 0.002);
+
+        // Top-Left: Today's Date yyyy.mm.dd
+        ctx.font = `700 ${dateFontSize}px ${fontFam}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(formatTopLeftDate(), padX, padY);
+
+        // Bottom-Right: Capture Time HH:MM & Center-Bottom: Short Caption with generous letter spacing
+        if (clip) {
+          ctx.font = `700 ${timeFontSize}px ${fontFam}`;
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(clip.timeStr, cw - padX, ch - padY);
+
+          if (clip.caption && clip.caption.trim()) {
+            const capFontSize = Math.round(minSide * 0.0825);
+            const trackingPx = Math.round(capFontSize * 0.02);
+            ctx.font = `500 ${capFontSize}px ${fontFam}`;
+            ctx.textBaseline = 'middle';
+            drawCenteredTrackedText(clip.caption.trim(), cw / 2, Math.round(ch / 2), trackingPx, cw - padX * 2);
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function renderFrame() {
+        syncCanvasDimensions();
+        const cw = el.previewCanvas.width;
+        const ch = el.previewCanvas.height;
+
+        if (!state.clips.length) {
+          ctx.fillStyle = '#09090B';
+          ctx.fillRect(0, 0, cw, ch);
+          return;
+        }
+
+        const clip = state.clips[state.currentIndex];
+        if (!clip) return;
+
+        if (clip.type === 'image' && clip.imgEl) {
+          drawMediaScaled(clip.imgEl, clip.imgEl.naturalWidth || clip.imgEl.width, clip.imgEl.naturalHeight || clip.imgEl.height, cw, ch, clip.fitMode || 'cover');
+        } else if (clip.type === 'video') {
+          if (el.hiddenVideo.readyState >= 2) {
+            drawMediaScaled(el.hiddenVideo, el.hiddenVideo.videoWidth, el.hiddenVideo.videoHeight, cw, ch, clip.fitMode || 'cover');
+          } else {
+            ctx.fillStyle = '#09090B';
+            ctx.fillRect(0, 0, cw, ch);
+          }
+        }
+
+        drawOverlays(cw, ch, clip);
+      }
+
+      // ============================
+      // Playback Engine
+      // ============================
+      function getTotalDuration() {
+        return state.clips.reduce((sum, c) => sum + c.duration, 0);
+      }
+
+      function getCurrentGlobalElapsed() {
+        let sum = 0;
+        for (let i = 0; i < state.currentIndex && i < state.clips.length; i++) {
+          sum += state.clips[i].duration;
+        }
+        return sum + state.clipElapsed;
+      }
+
+      function formatMMSS(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${pad2(m)}:${pad2(r)}`;
+      }
+
+      function updateTimeReadout() {
+        const total = getTotalDuration();
+        const cur = getCurrentGlobalElapsed();
+        el.currentTimeLabel.textContent = formatMMSS(cur);
+        el.totalTimeLabel.textContent = formatMMSS(total);
+        const pct = total > 0 ? Math.min(100, (cur / total) * 100) : 0;
+        el.scrubberFill.style.width = `${pct}%`;
+        el.clipCounterLabel.textContent = state.clips.length
+          ? `${state.currentIndex + 1} / ${state.clips.length}`
+          : '0 / 0';
+      }
+
+      async function prepareClipForRender(index) {
+        const clip = state.clips[index];
+        if (!clip) return;
+        if (clip.type === 'video') {
+          if (el.hiddenVideo.src !== clip.url) {
+            el.hiddenVideo.src = clip.url;
+          }
+          el.hiddenVideo.muted = state.isMuted;
+          el.hiddenVideo.currentTime = 0;
+          await new Promise((res) => {
+            if (el.hiddenVideo.readyState >= 2) return res();
+            const onCan = () => {
+              el.hiddenVideo.removeEventListener('canplay', onCan);
+              res();
+            };
+            el.hiddenVideo.addEventListener('canplay', onCan);
+            setTimeout(res, 800);
+          });
+        } else {
+          el.hiddenVideo.pause();
+        }
+      }
+
+      async function startPlayback() {
+        if (!state.clips.length || state.isExporting) return;
+        if (state.currentIndex >= state.clips.length) {
+          state.currentIndex = 0;
+          state.clipElapsed = 0;
+        }
+        state.isPlaying = true;
+        updatePlayIcon();
+
+        const clip = state.clips[state.currentIndex];
+        if (clip.type === 'video') {
+          await prepareClipForRender(state.currentIndex);
+          el.hiddenVideo.currentTime = state.clipElapsed;
+          el.hiddenVideo.muted = state.isMuted;
+          try { await el.hiddenVideo.play(); } catch (_) {}
+        }
+
+        state.lastFrameTime = performance.now();
+        cancelAnimationFrame(state.rafId);
+        state.rafId = requestAnimationFrame(tickPlayback);
+      }
+
+      function pausePlayback() {
+        state.isPlaying = false;
+        cancelAnimationFrame(state.rafId);
+        el.hiddenVideo.pause();
+        updatePlayIcon();
+      }
+
+      async function tickPlayback(now) {
+        if (!state.isPlaying) return;
+        const dt = (now - state.lastFrameTime) / 1000;
+        state.lastFrameTime = now;
+
+        const clip = state.clips[state.currentIndex];
+        if (!clip) {
+          pausePlayback();
+          return;
+        }
+
+        if (clip.type === 'video') {
+          state.clipElapsed = el.hiddenVideo.currentTime;
+          if (el.hiddenVideo.ended || state.clipElapsed >= clip.duration - 0.03) {
+            await advanceClip();
+          }
+        } else {
+          state.clipElapsed += dt;
+          if (state.clipElapsed >= clip.duration) {
+            await advanceClip();
+          }
+        }
+
+        renderFrame();
+        updateTimeReadout();
+        highlightActiveClipRow();
+
+        if (state.isPlaying) {
+          state.rafId = requestAnimationFrame(tickPlayback);
+        }
+      }
+
+      async function advanceClip() {
+        if (state.currentIndex + 1 < state.clips.length) {
+          state.currentIndex++;
+          state.clipElapsed = 0;
+          const next = state.clips[state.currentIndex];
+          if (next.type === 'video') {
+            await prepareClipForRender(state.currentIndex);
+            try { await el.hiddenVideo.play(); } catch (_) {}
+          } else {
+            el.hiddenVideo.pause();
+          }
+        } else {
+          // Loop back to start and pause
+          state.currentIndex = 0;
+          state.clipElapsed = 0;
+          await prepareClipForRender(0);
+          pausePlayback();
+        }
+      }
+
+      function updatePlayIcon() {
+        const iconName = state.isPlaying ? 'pause' : 'play';
+        el.playPauseIcon.setAttribute('data-lucide', iconName);
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // ============================
+      // Video Export (MediaRecorder)
+      // ============================
+      function pickSupportedMimeType() {
+        const candidates = [
+          'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+          'video/mp4',
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp8,opus',
+          'video/webm'
+        ];
+        if (typeof MediaRecorder === 'undefined') return null;
+        for (const m of candidates) {
+          if (MediaRecorder.isTypeSupported(m)) return m;
+        }
+        return '';
+      }
+
+      async function exportVlog() {
+        if (!state.clips.length || state.isExporting) return;
+        const mimeType = pickSupportedMimeType();
+        if (mimeType === null) {
+          showToast('このブラウザは動画書き出しに対応していません');
+          return;
+        }
+
+        pausePlayback();
+        state.isExporting = true;
+        state.exportCancelled = false;
+        el.exportOverlay.classList.remove('hidden');
+        el.exportResultCard.classList.add('hidden');
+        el.exportProgressBar.style.width = '0%';
+
+        syncCanvasDimensions();
+        const stream = el.previewCanvas.captureStream(30);
+
+        // Try capturing video audio via AudioContext if any video clips exist
+        let audioCtx = null;
+        const hasVideo = state.clips.some((c) => c.type === 'video');
+        if (hasVideo && (window.AudioContext || window.webkitAudioContext)) {
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AC();
+            const dest = audioCtx.createMediaStreamDestination();
+            const srcNode = audioCtx.createMediaElementSource(el.hiddenVideo);
+            srcNode.connect(dest);
+            // Also keep quiet locally during export or route to speakers if desired
+            dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+          } catch (_) {
+            // Audio capture optional
+          }
+        }
+
+        const chunks = [];
+        let recorder;
+        try {
+          recorder = mimeType
+            ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4000000 })
+            : new MediaRecorder(stream);
+        } catch (_) {
+          recorder = new MediaRecorder(stream);
+        }
+
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+
+        const stoppedPromise = new Promise((res) => {
+          recorder.onstop = res;
+        });
+
+        recorder.start(200);
+
+        const totalDur = getTotalDuration();
+        let accTime = 0;
+
+        for (let i = 0; i < state.clips.length; i++) {
+          if (state.exportCancelled) break;
+          state.currentIndex = i;
+          state.clipElapsed = 0;
+          const clip = state.clips[i];
+
+          if (clip.type === 'video') {
+            el.hiddenVideo.muted = false;
+            await prepareClipForRender(i);
+            try { await el.hiddenVideo.play(); } catch (_) {}
+
+            await new Promise((resolve) => {
+              const step = () => {
+                if (state.exportCancelled) return resolve();
+                const t = el.hiddenVideo.currentTime || 0;
+                state.clipElapsed = t;
+                renderFrame();
+                const pct = Math.min(100, Math.round(((accTime + t) / totalDur) * 100));
+                el.exportProgressBar.style.width = `${pct}%`;
+                el.exportStatusText.textContent = `${pct}% (${i + 1} / ${state.clips.length})`;
+                if (el.hiddenVideo.ended || t >= clip.duration - 0.04) {
+                  resolve();
+                } else {
+                  requestAnimationFrame(step);
+                }
+              };
+              requestAnimationFrame(step);
+            });
+            el.hiddenVideo.pause();
+          } else {
+            const start = performance.now();
+            await new Promise((resolve) => {
+              const step = (now) => {
+                if (state.exportCancelled) return resolve();
+                const t = (now - start) / 1000;
+                state.clipElapsed = t;
+                renderFrame();
+                const pct = Math.min(100, Math.round(((accTime + Math.min(t, clip.duration)) / totalDur) * 100));
+                el.exportProgressBar.style.width = `${pct}%`;
+                el.exportStatusText.textContent = `${pct}% (${i + 1} / ${state.clips.length})`;
+                if (t >= clip.duration) {
+                  resolve();
+                } else {
+                  requestAnimationFrame(step);
+                }
+              };
+              requestAnimationFrame(step);
+            });
+          }
+          accTime += clip.duration;
+        }
+
+        recorder.stop();
+        await stoppedPromise;
+        if (audioCtx) {
+          try { await audioCtx.close(); } catch (_) {}
+        }
+
+        state.isExporting = false;
+        el.exportOverlay.classList.add('hidden');
+        state.currentIndex = 0;
+        state.clipElapsed = 0;
+        await prepareClipForRender(0);
+        renderFrame();
+        updateTimeReadout();
+
+        if (!state.exportCancelled && chunks.length) {
+          const finalMime = recorder.mimeType || mimeType || 'video/webm';
+          const blob = new Blob(chunks, { type: finalMime });
+          if (state.exportUrl) URL.revokeObjectURL(state.exportUrl);
+          state.exportUrl = URL.createObjectURL(blob);
+          const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+          el.downloadLink.href = state.exportUrl;
+          el.downloadLink.download = `log_${state.selectedDate}.${ext}`;
+          el.exportResultCard.classList.remove('hidden');
+          showToast('動画の書き出しが完了しました');
+        } else if (state.exportCancelled) {
+          showToast('書き出しをキャンセルしました');
+        }
+      }
+
+      // ============================
+      // UI Updates & Clip List
+      // ============================
+      function highlightActiveClipRow() {
+        const rows = el.clipList.querySelectorAll('[data-clip-id]');
+        rows.forEach((row, idx) => {
+          if (idx === state.currentIndex) {
+            row.classList.add('ring-2', 'ring-zinc-900', 'bg-zinc-100');
+          } else {
+            row.classList.remove('ring-2', 'ring-zinc-900', 'bg-zinc-100');
+          }
+        });
+      }
+
+      function renderClipList() {
+        el.clipCountBadge.textContent = `${state.clips.length}件`;
+        if (!state.clips.length) {
+          el.clearAllBtn.classList.add('hidden');
+          el.clipList.innerHTML = `
+            <div class="text-center py-8 text-xs text-zinc-400 border-2 border-dashed border-zinc-200 rounded-2xl">
+              まだ写真や動画がありません。「追加」からスマホの素材を選んでください。
+            </div>
+          `;
+          return;
+        }
+
+        el.clearAllBtn.classList.remove('hidden');
+        el.clipList.innerHTML = state.clips.map((clip, idx) => {
+          const isPhoto = clip.type === 'image';
+          const durText = isPhoto ? '2.0秒 (写真)' : `${clip.duration.toFixed(1)}秒 (動画)`;
+          return `
+            <div data-clip-id="${clip.id}" class="p-2.5 rounded-2xl border border-zinc-200/90 bg-white transition space-y-2">
+              <div class="flex items-center gap-3">
+                <button type="button" data-action="select" data-index="${idx}" class="relative w-14 h-14 rounded-xl overflow-hidden bg-zinc-900 shrink-0 group">
+                  ${clip.thumbUrl ? `<img src="${clip.thumbUrl}" alt="" class="w-full h-full object-cover" />` : `<div class="w-full h-full flex items-center justify-center text-white text-xs">Video</div>`}
+                  <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/65 text-white text-[9px] font-semibold">
+                    ${isPhoto ? '写真' : '動画'}
+                  </span>
+                </button>
+
+                <div class="flex-1 min-w-0">
+                  <p class="text-xs font-semibold text-zinc-900 truncate">${escapeHtml(clip.name)}</p>
+                  <p class="text-[11px] text-zinc-500 mt-0.5 tabular-nums">${durText}</p>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <div class="flex rounded-lg bg-zinc-100 p-0.5 text-[10px] font-medium">
+                    <button type="button" data-action="set-fit" data-id="${clip.id}" data-fit="cover" class="px-1.5 py-1 rounded-md transition ${clip.fitMode !== 'contain' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500'}">全画面</button>
+                    <button type="button" data-action="set-fit" data-id="${clip.id}" data-fit="contain" class="px-1.5 py-1 rounded-md transition ${clip.fitMode === 'contain' ? 'bg-white text-zinc-900 shadow-sm' : 'text-zinc-500'}">全体</button>
+                  </div>
+                  <input type="time" data-action="edit-time" data-id="${clip.id}" value="${clip.timeStr}" aria-label="撮影時刻" class="px-2 py-1.5 text-xs font-semibold tabular-nums rounded-xl border border-zinc-200 bg-zinc-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900" />
+                  <button type="button" data-action="delete" data-id="${clip.id}" class="p-2 rounded-xl text-zinc-400 hover:text-black hover:bg-zinc-100 transition" aria-label="削除">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+              <input type="text" data-action="edit-caption" data-id="${clip.id}" value="${escapeHtml(clip.caption || '')}" maxlength="40" placeholder="この素材に表示する短い文章を入力（任意）" aria-label="素材に表示する短い文章" class="w-full px-3 py-1.5 text-xs tracking-normal rounded-xl border border-zinc-200 bg-zinc-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 placeholder:text-zinc-400" />
+            </div>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+        highlightActiveClipRow();
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function updateUI() {
+        const hasClips = state.clips.length > 0;
+        el.emptyOverlay.classList.toggle('hidden', hasClips);
+        el.playPauseBtn.disabled = !hasClips;
+        el.prevClipBtn.disabled = !hasClips;
+        el.nextClipBtn.disabled = !hasClips;
+        el.exportBtn.disabled = !hasClips;
+        renderClipList();
+        updateTimeReadout();
+      }
+
+      function clearAllClips(silent = false) {
+        pausePlayback();
+        state.clips.forEach((c) => {
+          if (!c.isDemo && c.url) URL.revokeObjectURL(c.url);
+        });
+        state.clips = [];
+        state.currentIndex = 0;
+        state.clipElapsed = 0;
+        updateUI();
+        renderFrame();
+        if (!silent) showToast('タイムラインをクリアしました');
+      }
+
+      // ============================
+      // Event Listeners
+      // ============================
+      el.fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+      el.playPauseBtn.addEventListener('click', () => {
+        if (state.isPlaying) pausePlayback();
+        else startPlayback();
+      });
+
+      el.prevClipBtn.addEventListener('click', async () => {
+        if (!state.clips.length) return;
+        const wasPlaying = state.isPlaying;
+        pausePlayback();
+        state.currentIndex = (state.currentIndex - 1 + state.clips.length) % state.clips.length;
+        state.clipElapsed = 0;
+        await prepareClipForRender(state.currentIndex);
+        renderFrame();
+        updateTimeReadout();
+        highlightActiveClipRow();
+        if (wasPlaying) startPlayback();
+      });
+
+      el.nextClipBtn.addEventListener('click', async () => {
+        if (!state.clips.length) return;
+        const wasPlaying = state.isPlaying;
+        pausePlayback();
+        state.currentIndex = (state.currentIndex + 1) % state.clips.length;
+        state.clipElapsed = 0;
+        await prepareClipForRender(state.currentIndex);
+        renderFrame();
+        updateTimeReadout();
+        highlightActiveClipRow();
+        if (wasPlaying) startPlayback();
+      });
+
+      el.muteBtn.addEventListener('click', () => {
+        state.isMuted = !state.isMuted;
+        el.hiddenVideo.muted = state.isMuted;
+        el.muteIcon.setAttribute('data-lucide', state.isMuted ? 'volume-x' : 'volume-2');
+        if (window.lucide) lucide.createIcons();
+      });
+
+      el.scrubberTrack.addEventListener('click', async (e) => {
+        if (!state.clips.length) return;
+        const rect = el.scrubberTrack.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const targetTime = ratio * getTotalDuration();
+
+        let acc = 0;
+        for (let i = 0; i < state.clips.length; i++) {
+          const d = state.clips[i].duration;
+          if (acc + d >= targetTime || i === state.clips.length - 1) {
+            state.currentIndex = i;
+            state.clipElapsed = Math.max(0, Math.min(d, targetTime - acc));
+            await prepareClipForRender(i);
+            if (state.clips[i].type === 'video') {
+              el.hiddenVideo.currentTime = state.clipElapsed;
+            }
+            renderFrame();
+            updateTimeReadout();
+            highlightActiveClipRow();
+            break;
+          }
+          acc += d;
+        }
+      });
+
+      el.dateInput.addEventListener('change', (e) => {
+        state.selectedDate = e.target.value || getTodayLocalISO();
+        renderFrame();
+      });
+
+      document.querySelectorAll('.aspect-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.aspect = btn.dataset.aspect;
+          document.querySelectorAll('.aspect-btn').forEach((b) => {
+            const active = b.dataset.aspect === state.aspect;
+            b.classList.toggle('bg-white', active);
+            b.classList.toggle('text-zinc-900', active);
+            b.classList.toggle('shadow-sm', active);
+            b.classList.toggle('text-zinc-500', !active);
+          });
+          renderFrame();
+        });
+      });
+
+      el.clipList.addEventListener('click', async (e) => {
+        const target = e.target.closest('[data-action]');
+        if (!target) return;
+        const action = target.dataset.action;
+
+        if (action === 'select') {
+          const idx = Number(target.dataset.index);
+          if (!isNaN(idx) && state.clips[idx]) {
+            pausePlayback();
+            state.currentIndex = idx;
+            state.clipElapsed = 0;
+            await prepareClipForRender(idx);
+            renderFrame();
+            updateTimeReadout();
+            highlightActiveClipRow();
+          }
+        } else if (action === 'set-fit') {
+          const id = target.dataset.id;
+          const fit = target.dataset.fit;
+          const clip = state.clips.find((c) => c.id === id);
+          if (clip && (fit === 'cover' || fit === 'contain')) {
+            clip.fitMode = fit;
+            renderClipList();
+            renderFrame();
+          }
+        } else if (action === 'delete') {
+          const id = target.dataset.id;
+          const idx = state.clips.findIndex((c) => c.id === id);
+          if (idx !== -1) {
+            pausePlayback();
+            const removed = state.clips.splice(idx, 1)[0];
+            if (!removed.isDemo && removed.url) URL.revokeObjectURL(removed.url);
+            if (state.currentIndex >= state.clips.length) {
+              state.currentIndex = Math.max(0, state.clips.length - 1);
+            }
+            state.clipElapsed = 0;
+            updateUI();
+            if (state.clips.length) await prepareClipForRender(state.currentIndex);
+            renderFrame();
+          }
+        }
+      });
+
+      el.clipList.addEventListener('input', (e) => {
+        const target = e.target.closest('[data-action="edit-caption"]');
+        if (!target) return;
+        const id = target.dataset.id;
+        const clip = state.clips.find((c) => c.id === id);
+        if (!clip) return;
+        clip.caption = target.value;
+        if (state.clips[state.currentIndex]?.id === id) {
+          renderFrame();
+        }
+      });
+
+      el.clipList.addEventListener('change', async (e) => {
+        const target = e.target.closest('[data-action="edit-time"]');
+        if (!target) return;
+        const id = target.dataset.id;
+        const clip = state.clips.find((c) => c.id === id);
+        if (!clip || !target.value) return;
+
+        const [hh, mm] = target.value.split(':').map(Number);
+        const d = new Date(clip.timestampMs);
+        d.setHours(hh, mm, 0, 0);
+        clip.timestampMs = d.getTime();
+        clip.timeStr = target.value;
+
+        sortClips();
+        state.currentIndex = state.clips.findIndex((c) => c.id === id);
+        state.clipElapsed = 0;
+        renderClipList();
+        await prepareClipForRender(state.currentIndex);
+        renderFrame();
+        updateTimeReadout();
+        showToast('時刻順に並び替えました');
+      });
+
+      el.clearAllBtn.addEventListener('click', () => clearAllClips(false));
+      el.exportBtn.addEventListener('click', exportVlog);
+      el.cancelExportBtn.addEventListener('click', () => {
+        state.exportCancelled = true;
+      });
+      el.closeResultBtn.addEventListener('click', () => {
+        el.exportResultCard.classList.add('hidden');
+      });
+
+      // Init
+      if (window.lucide) lucide.createIcons();
+      updateUI();
+      renderFrame();
+    })();
+  </script>
+</body>
+</html>
